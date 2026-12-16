@@ -98,6 +98,7 @@ Review PR #<N> in <R>. Return your draft; do not post anything.
 - Guidance from the user (claims to check, not facts): <their focus, or none>
 - Handed-down findings to verify: <list with path:line, or none>
 - Your earlier review's open threads: <path:line — gist, or none>
+- Commits since your earlier review: <old commit_id>..<HEAD_SHA>, or none
 ```
 
 Pass the user's guidance in their words. Don't add your own "already decided" list or ask the agent
@@ -123,6 +124,13 @@ gh api --paginate repos/$R/pulls/$N/comments --jq '.[] | select(.pull_request_re
 ```
 
 (`/reviews/<id>/comments` carries only `position`, not `line`; the PR-wide endpoint has both.)
+
+The commits since your last review are new code, not only answers to your threads. Review them in
+full, failure paths included: a fix can close one path and open another. Give the agent the range:
+
+```bash
+gh api --paginate repos/$R/pulls/$N/reviews --jq ".[] | select(.user.login==\"$ME\") | .commit_id" | tail -1
+```
 
 A `CHANGES_REQUESTED` of yours blocks the merge after everyone else has approved, and only a newer
 review from you lifts it — see *Changing a verdict*.
@@ -223,6 +231,10 @@ check to whoever merges, and they will assume you did it.
 Post with `"event":"COMMENT"`, and have the body say which findings would block, since a comment
 carries no verdict.
 
+Keep the agent's writing rules when you edit its draft: Simplified Technical English (ASD-STE100),
+the body headings, and a `suggestion` block for each fix that changes the commented lines. They are
+under *Output* in `bb:dev-reviewer`.
+
 Show the user the verdict, summary and comments before posting. Posting is public.
 
 ## 5. Post
@@ -246,7 +258,7 @@ context, can be anchored:
 
 ```bash
 . <T>/env
-jq -r '.comments[] | "\(.path) \(.line)"' $T/r.json | while read -r p l; do
+jq -r '.comments[] | "\(.path) \(.line)", (select(.start_line) | "\(.path) \(.start_line)")' $T/r.json | while read -r p l; do
   git diff "$BASE_SHA" "$HEAD_SHA" -- "$p" | awk -v l="$l" -v p="$p" '
     /^@@/ { split($3, a, /[+,]/); s = a[2]; n = (a[3] == "" ? 1 : a[3]); if (l >= s && l < s + n) ok = 1 }
     END   { if (!ok) print "not in diff: " p ":" l }'

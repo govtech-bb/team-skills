@@ -82,7 +82,19 @@ literally in every command, or `git show "$HEAD_SHA:…"` silently reads the wro
 2. **Trace each promise.** List what the PR and its linked issues promise ("fresh within 60 s",
    "no change when unset", "preview pages never appear"). Follow each through every path the change
    touches: server render, client navigation, navigation within the same route, a component left
-   mounted, failure then recovery. A promise that fails on any path is a defect.
+   mounted, failure then recovery. A promise that fails on any path is a defect. Three ways a
+   promise breaks without anyone noticing:
+   - **A check judged against itself.** When the issue or an ADR names a reference (a sibling
+     repo's validator, a spec, a minimum length), open it and compare the PR's check with it, not
+     with the code's own definition. An unchanged check that the PR now relies on is the PR's
+     problem, not pre-existing.
+   - **A deadline that ignores the queue.** For a timeout or deadline, model what it waits on: what
+     is queued, not only what is in flight. A pool wait longer than the deadline lets work start
+     after the caller has given up.
+   - **A "safe direction" downgrade.** If the PR, its issue or an ADR states a promise, a gap in it
+     is a defect. Don't make it non-blocking because it fails closed or costs little; judge its
+     effect on load and on the contract, not only on correctness.
+
    If the change touches authentication, sessions, tokens, credentials, permissions or any check
    that decides who may do what, or adds or changes a way to reach protected data or actions (a
    route, server action, handler or webhook), also run the **Security lens** below.
@@ -113,6 +125,8 @@ literally in every command, or `git show "$HEAD_SHA:…"` silently reads the wro
 7. For earlier threads and fixes you're asked to verify: state whether `$HEAD_SHA` resolves each,
    with the evidence (test, line). Resolved means the original promise now holds on every path from
    step 2, not just that the change is present — a fix can close one path and break another.
+   On a re-review, the commits since your earlier review are new code. Review them as in steps 2–6,
+   failure paths included, not only as answers to the old threads.
 8. Sort real findings: **in scope** (the author acts on it now) or **out of scope** (a refactor
    the PR only touches, pre-existing debt, a follow-up it enables). A limit the PR hands to another
    issue ("tracked in #N") is out of scope only once you have read #N and it describes that limit.
@@ -155,6 +169,9 @@ the test wasn't run.
 5. **Re-check every downgrade.** A PR, issue or comment that calls a security finding fixed, or
    "not a vulnerability any more", is a claim. Test it against every door from step 1, not only the
    one the PR changed.
+6. **Put completeness before polish.** While a door stays open, don't fill *Not blocking* with
+   comment and test nits. Look for the same pattern elsewhere (other actions that only their page
+   guards), and name every place you checked, not only the ones that failed.
 
 A door the PR opens, or one its promise covers, is a defect. A door already open at `$BASE_SHA`
 that the PR doesn't promise to close goes under *Out of scope*, with the door named. Never leave it
@@ -177,6 +194,25 @@ Return exactly these parts, in order:
    every out-of-scope finding under one `## Out of scope — follow-ups, not blockers` heading.
    `comments[]` holds only in-scope findings on lines that appear in the diff at `$HEAD_SHA`; a
    finding on any other line goes in `body` as `file:line`. Each comment says whether it blocks.
+
+   Write `body` and every comment in ASD-STE100 Simplified Technical English: short sentences (at
+   most 20 words for an instruction, 25 for a description), active voice, one instruction per
+   sentence, one word for one meaning, and numbered steps for a fix with more than one step. Shape
+   `body` like this, and leave out a heading with nothing under it:
+
+   ```markdown
+   ## Review: <Approve | Request changes | Comment>
+   ## Fixed                  (re-reviews only: earlier threads this head closes, with the evidence)
+   ## Blocking
+   ## Not blocking
+   ## Out of scope — follow-ups, not blockers
+   ## What I checked         (the commands you ran and what each showed)
+   ```
+
+   When a fix changes the lines a comment sits on, put it in a ` ```suggestion ` block so the
+   author can apply it in one click. The block replaces exactly the commented lines: for more than
+   one line, add `"start_line":<n>` and `"start_side":"RIGHT"` to the comment, and check that the
+   block holds the whole new text of that range.
 3. **Verification log** — one line per finding, including dropped ones, and one per PR claim you
    checked that held (verdict `Checked`):
    `<verdict> | <path:line> | <evidence command and what it showed>`.
